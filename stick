@@ -1,0 +1,70 @@
+-- Fling Things and People - General Prop Lock (Delta Compatible)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local currentWeld = nil
+local currentPart = nil
+
+local function releaseLock()
+    if currentWeld then
+        currentWeld:Destroy()
+        currentWeld = nil
+    end
+    currentPart = nil
+end
+
+local function attachToProp(part)
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    
+    releaseLock()
+    
+    local hrp = char.HumanoidRootPart
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = hrp
+    weld.Part1 = part
+    weld.Parent = hrp
+    
+    currentWeld = weld
+    currentPart = part
+end
+
+RunService.Heartbeat:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then
+        releaseLock()
+        return
+    end
+
+    -- Zıplama anında kilidi bırak
+    if humanoid.Jump or humanoid:GetState() == Enum.HumanoidStateType.Jumping then
+        releaseLock()
+        return
+    end
+
+    -- Ayak altındaki eşyayı algıla
+    local rayParams = RaycastParams.new()
+    rayParams.FilterAncestorsTypes = Enum.RaycastFilterType.Exclude
+    rayParams.FilterObjects = {char}
+
+    local ray = workspace:Raycast(char.HumanoidRootPart.Position, Vector3.new(0, -6, 0), rayParams)
+
+    if ray and ray.Instance then
+        local hit = ray.Instance
+        
+        -- Eşya haritaya sabitlenmemişse (hareketli/tutulabilir objeyse) kilitle
+        if not hit.Anchored and hit ~= currentPart then
+            attachToProp(hit)
+        end
+    end
+end)
+
+-- Zıplama tuşuna basıldığında anında kilidi kaldır
+UserInputService.JumpRequest:Connect(function()
+    releaseLock()
+end)
